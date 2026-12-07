@@ -1,6 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useState } from "react";
-import { toast } from "react-toastify";
 import StepContextProvider from "../../contexts/StepContext";
 import { useSteps } from "../../hooks/useStep";
 import type { IPedido } from "../../types/Pedido";
@@ -41,12 +40,6 @@ function Content() {
   const selecionar = (pedido: IPedido) => {
     setSelecionados((atual) => {
       if (atual.some((item) => item.id === pedido.id)) return atual;
-      if (atual.length >= 30) {
-        toast.error("Não é possível adicionar mais de 30 pedidos para sequenciamento", {
-          toastId: "addPedidoToast",
-        });
-        return atual;
-      }
       const proximo = [...atual, pedido];
       writePedidosSelecionados(proximo);
       return proximo;
