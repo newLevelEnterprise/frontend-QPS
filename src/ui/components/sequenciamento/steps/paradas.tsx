@@ -27,6 +27,7 @@ import FormEditarParada from "./formEditarParada";
 import FormNovaParada from "./formNovaParada";
 
 const SEQUENCIAMENTO_INFO_STORAGE_KEY = "sequenciamento_info";
+const INCLUIR_PARADAS_STORAGE_KEY = "incluir_paradas_programadas";
 const LIMITE_PARADAS = 2;
 
 interface IPecaSemMaquina {
@@ -129,7 +130,12 @@ function Paradas() {
     );
   };
 
-  const [incluirParadas, setIncluirParadas] = useState(true);
+  const [incluirParadas, setIncluirParadas] = useState(() => {
+    const salvo = localStorage.getItem(INCLUIR_PARADAS_STORAGE_KEY);
+    if (salvo === "true") return true;
+    if (salvo === "false") return false;
+    return false;
+  });
 
   const safeParseStorage = <T,>(key: string): T | null => {
     const raw = localStorage.getItem(key);
@@ -321,6 +327,7 @@ function Paradas() {
       localStorage.removeItem(MAQUINAS_DESMARCADAS_STORAGE_KEY);
       localStorage.removeItem("jobs_ids");
       localStorage.removeItem("jobs_para_sequenciamento");
+      localStorage.removeItem(INCLUIR_PARADAS_STORAGE_KEY);
       setAjusteDemanda(null);
       queryClient.setQueryData(["jobs", "para", "sequenciamento"], () => {
         return [];
@@ -421,7 +428,10 @@ function Paradas() {
               <input
                 type="radio"
                 checked={incluirParadas}
-                onChange={() => setIncluirParadas(true)}
+                onChange={() => {
+                  setIncluirParadas(true);
+                  localStorage.setItem(INCLUIR_PARADAS_STORAGE_KEY, "true");
+                }}
                 className="accent-[#5B85D5]"
               />
               Sim
@@ -430,7 +440,10 @@ function Paradas() {
               <input
                 type="radio"
                 checked={!incluirParadas}
-                onChange={() => setIncluirParadas(false)}
+                onChange={() => {
+                  setIncluirParadas(false);
+                  localStorage.setItem(INCLUIR_PARADAS_STORAGE_KEY, "false");
+                }}
                 className="accent-[#5B85D5]"
               />
               Não

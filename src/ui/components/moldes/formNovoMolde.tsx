@@ -149,12 +149,12 @@ function FormNovoMolde({ setNovoMolde, setMolde }: IFormNovoMoldeProps) {
                   htmlFor="closedCavityRisk"
                   className="text-[#212A4F] font-semibold truncate text-ellipsis text-sm"
                 >
-                  % Risco de Cavidade
+                  % Risco de cav. fechada
                 </label>
                 <div className="flex gap-1 border border-gray-300 rounded-lg p-4">
                   <input
                     id="closedCavityRisk"
-                    placeholder="Risco de Cavidade"
+                    placeholder="% Risco de cav. fechada"
                     type="number"
                     step={0.01}
                     className="w-full outline-none border-b border-[#A4AABC]"

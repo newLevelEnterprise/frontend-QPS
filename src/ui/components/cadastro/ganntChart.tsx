@@ -334,7 +334,7 @@ function Chart({ id }: IRun) {
                                 ? `${marginLeft}px`
                                 : undefined,
                             }}
-                            title={`Pedido ${block.label} • ${formatMinutes(block.duration)} min - Id do produto: ${block.product_id || "N/A"}`}
+                            title={`Pedido ${block.label} • ${formatMinutes(block.duration)} horas`}
                           >
                             <span className="text-md text-center text-white font-semibold px-1 leading-8 block truncate">
                               {block.label}

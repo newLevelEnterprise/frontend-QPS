@@ -1,9 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { CiCirclePlus } from "react-icons/ci";
+import { IoSearchSharp } from "react-icons/io5";
 import { toast } from "react-toastify";
 import type { IItensCompra } from "../../../types/ItensCompra";
 import { apiClient } from "../../../utils/apiClient";
+import { matchesSearch } from "../../../utils/textSearch";
 import Loader from "../Loader";
 import Modal from "../modal";
 import FormEditarItem from "./formEditarItem";
@@ -13,6 +15,7 @@ function ItensCompras() {
   const queryClient = useQueryClient();
   const [novoItem, setNovoItem] = useState<boolean>(false);
   const [editarItem, setEditarItem] = useState<boolean>(false);
+  const [busca, setBusca] = useState("");
 
   const [item, setItem] = useState<IItensCompra>({
     id: 0,
@@ -46,6 +49,16 @@ function ItensCompras() {
       return data;
     },
   });
+
+  const itensFiltrados = useMemo(() => {
+    return (itensCompra ?? []).filter((registro) => {
+      if (!busca.trim()) return true;
+      return (
+        matchesSearch(registro.external_id, busca) ||
+        matchesSearch(registro.name, busca)
+      );
+    });
+  }, [itensCompra, busca]);
 
   return (
     <div className="w-full bg-white rounded-md shadow p-4 overflow-auto">
@@ -83,37 +96,50 @@ function ItensCompras() {
         </Modal.Container>
       </Modal.Root>
       <h1 className="text-xl text-[#5B85D5] font-bold">Itens de Compra</h1>
+      <div className="relative max-w-md mt-4">
+        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+          <IoSearchSharp className="h-4 w-4 text-gray-400" />
+        </div>
+        <input
+          disabled={(itensCompra ?? []).length === 0}
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+          type="text"
+          placeholder="Buscar..."
+          className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+        />
+      </div>
       {isFetching && <Loader message="Carregando itens de compra" />}
       {!isFetching && (
         <div className="border border-gray-200 rounded-lg overflow-y-auto shadow-sm mt-2 h-fit max-h-[470px] overflow-x-auto">
           <table className="w-full overflow-auto max-h-[470px]">
             <thead>
               <tr className="border-b border-gray-200">
-                <th className="px-6 py-4 text-left text-xs md:text-sm font-medium text-gray-700">
+                <th className="sticky top-0 z-10 bg-white px-6 py-4 text-left text-xs md:text-sm font-medium text-gray-700">
                   Código do Item Comprado
                 </th>
-                <th className="px-6 py-4 text-left text-xs md:text-sm font-medium text-gray-700">
+                <th className="sticky top-0 z-10 bg-white px-6 py-4 text-left text-xs md:text-sm font-medium text-gray-700">
                   Material
                 </th>
-                <th className="px-6 py-4 text-center text-xs md:text-sm font-medium text-gray-700">
+                <th className="sticky top-0 z-10 bg-white px-6 py-4 text-center text-xs md:text-sm font-medium text-gray-700">
                   Lead Time Médio de Entrega (dias)
                 </th>
-                <th className="px-6 py-4 text-center text-xs md:text-sm font-medium text-gray-700">
+                <th className="sticky top-0 z-10 bg-white px-6 py-4 text-center text-xs md:text-sm font-medium text-gray-700">
                   Custo Médio (R$/Un)
                 </th>
-                <th className="px-6 py-4 text-center text-xs md:text-sm font-medium text-gray-700">
+                <th className="sticky top-0 z-10 bg-white px-6 py-4 text-center text-xs md:text-sm font-medium text-gray-700">
                   % Refugo
                 </th>
-                <th className="px-6 py-4 text-center text-xs md:text-sm font-medium text-gray-700">
+                <th className="sticky top-0 z-10 bg-white px-6 py-4 text-center text-xs md:text-sm font-medium text-gray-700">
                   Estoque Mínimo
                 </th>
-                <th className="px-6 py-4 text-right text-xs md:text-sm font-medium text-gray-700">
+                <th className="sticky top-0 z-10 bg-white px-6 py-4 text-right text-xs md:text-sm font-medium text-gray-700">
                   Ações
                 </th>
               </tr>
             </thead>
             <tbody>
-              {itensCompra?.map((item) => (
+              {itensFiltrados.map((item) => (
                 <tr
                   key={item.id}
                   className="border-b border-gray-200 last:border-b-0"

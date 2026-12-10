@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { CiCirclePlus } from "react-icons/ci";
+import { IoSearchSharp } from "react-icons/io5";
 import { toast } from "react-toastify";
 import { hideMoldFields } from "../../../config/featureFlags";
 import type { IMoldes } from "../../../types/Moldes";
 import { apiClient } from "../../../utils/apiClient";
+import { matchesSearch, naturalCompare } from "../../../utils/textSearch";
 import Loader from "../Loader";
 import Modal from "../modal";
 import ComponentesSemMolde from "./componentesSemMolde";
@@ -15,6 +17,7 @@ function Moldes() {
   const queryClient = useQueryClient();
   const [novoMolde, setNovoMolde] = useState<boolean>(false);
   const [editarMolde, setEditarMolde] = useState<boolean>(false);
+  const [busca, setBusca] = useState("");
 
   const [molde, setMolde] = useState<IMoldes>({
     id: 0,
@@ -53,10 +56,21 @@ function Moldes() {
     },
   });
 
+  const moldesFiltrados = useMemo(() => {
+    const lista = [...(moldes ?? [])].sort((a, b) =>
+      naturalCompare(a.name, b.name),
+    );
+    return lista.filter((item) => {
+      if (!busca.trim()) return true;
+      if (matchesSearch(item.name, busca)) return true;
+      return item.products.some((product) => matchesSearch(product.name, busca));
+    });
+  }, [moldes, busca]);
+
   return (
     <div className="w-full h-full min-h-0 overflow-y-auto bg-white rounded-md shadow p-4">
       <Modal.Root isVisible={novoMolde}>
-        <Modal.Container>
+        <Modal.Container className="max-h-[90vh] overflow-hidden">
           <Modal.Header
             title="Adicionar Novo Molde"
             onClose={() => setNovoMolde(false)}
@@ -75,7 +89,7 @@ function Moldes() {
         </Modal.Container>
       </Modal.Root>
       <Modal.Root isVisible={editarMolde}>
-        <Modal.Container>
+        <Modal.Container className="w-[min(640px,95vw)] max-h-[90vh] overflow-hidden">
           <Modal.Header
             title="Editar Molde"
             onClose={() => setEditarMolde(false)}
@@ -95,76 +109,89 @@ function Moldes() {
         </Modal.Container>
       </Modal.Root>
       <h1 className="text-xl text-[#5B85D5] font-bold">Moldes</h1>
+      <div className="relative max-w-md mt-4">
+        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+          <IoSearchSharp className="h-4 w-4 text-gray-400" />
+        </div>
+        <input
+          disabled={(moldes ?? []).length === 0}
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+          type="text"
+          placeholder="Buscar..."
+          className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+        />
+      </div>
       {isFetching && <Loader message="Carregando moldes" />}
       {!isFetching && (
         <div className="border border-gray-200 rounded-lg overflow-y-auto shadow-sm mt-2 h-fit max-h-[470px] overflow-x-auto">
           <table className="w-full overflow-auto max-h-[470px]">
             <thead>
               <tr className="border-b border-gray-200">
-                <th className="px-6 py-4 text-left text-xs md:text-sm font-medium text-gray-700">
+                <th className="sticky top-0 z-10 bg-white px-6 py-4 text-left text-xs md:text-sm font-medium text-gray-700">
                   Nome
                 </th>
-                <th className="px-6 py-4 text-left text-xs md:text-sm font-medium text-gray-700">
+                <th className="sticky top-0 z-10 bg-white px-6 py-4 text-left text-xs md:text-sm font-medium text-gray-700">
                   Componente
                 </th>
                 {!hideMoldFields && (
                   <>
-                    <th className="px-6 py-4 text-xs md:text-sm font-medium text-gray-700 text-center">
+                    <th className="sticky top-0 z-10 bg-white px-6 py-4 text-xs md:text-sm font-medium text-gray-700 text-center">
                       Total de Cavidades
                     </th>
-                    <th className="px-6 py-4 text-xs md:text-sm font-medium text-gray-700 text-center">
+                    <th className="sticky top-0 z-10 bg-white px-6 py-4 text-xs md:text-sm font-medium text-gray-700 text-center">
                       Cavidades Abertas
                     </th>
                   </>
                 )}
-                <th className="px-6 py-4 text-center text-xs md:text-sm font-medium text-gray-700">
+                <th className="sticky top-0 z-10 bg-white px-6 py-4 text-center text-xs md:text-sm font-medium text-gray-700">
                   % Refugo
                 </th>
                 {!hideMoldFields && (
-                  <th className="px-6 py-4 text-center text-xs md:text-sm font-medium text-gray-700">
-                    % Risco de Cavidade
+                  <th className="sticky top-0 z-10 bg-white px-6 py-4 text-center text-xs md:text-sm font-medium text-gray-700">
+                    % Risco de cav. fechada
                   </th>
                 )}
-                <th className="px-6 py-4 text-right text-xs md:text-sm font-medium text-gray-700">
+                <th className="sticky top-0 z-10 bg-white px-6 py-4 text-right text-xs md:text-sm font-medium text-gray-700">
                   Ações
                 </th>
               </tr>
             </thead>
             <tbody>
-              {moldes?.map((molde) => (
+              {moldesFiltrados.map((moldeItem) => (
                 <tr
-                  key={molde.id}
+                  key={moldeItem.id}
                   className="border-b border-gray-200 last:border-b-0"
                 >
                   <td className="px-6 py-4 text-xs md:text-sm text-gray-900">
-                    {molde.name}
+                    {moldeItem.name}
                   </td>
-                    <td className="px-6 py-4 text-xs md:text-sm text-gray-900">
-                      {molde.products.map((product) => product.name).join(", ")}
-                    </td>
-                    {!hideMoldFields && (
-                      <>
-                        <td className="px-6 py-4 text-xs md:text-sm text-gray-900 text-center">
-                          {molde.total_cavities}
-                        </td>
-                        <td className="px-6 py-4 text-xs md:text-sm text-gray-900 text-center">
-                          {molde.open_cavities}
-                        </td>
-                      </>
-                    )}
-                    <td className="px-6 py-4 text-xs md:text-sm text-gray-900 text-center">
-                      {molde.scrap}
-                    </td>
-                    {!hideMoldFields && (
+                  <td className="px-6 py-4 text-xs md:text-sm text-gray-900">
+                    {moldeItem.products.map((product) => product.name).join(", ")}
+                  </td>
+                  {!hideMoldFields && (
+                    <>
                       <td className="px-6 py-4 text-xs md:text-sm text-gray-900 text-center">
-                        {molde.closed_cavity_risk}
+                        {moldeItem.total_cavities}
                       </td>
-                    )}
+                      <td className="px-6 py-4 text-xs md:text-sm text-gray-900 text-center">
+                        {moldeItem.open_cavities}
+                      </td>
+                    </>
+                  )}
+                  <td className="px-6 py-4 text-xs md:text-sm text-gray-900 text-center">
+                    {moldeItem.scrap}
+                  </td>
+                  {!hideMoldFields && (
+                    <td className="px-6 py-4 text-xs md:text-sm text-gray-900 text-center">
+                      {moldeItem.closed_cavity_risk}
+                    </td>
+                  )}
                   <td className="px-6 py-4 text-right">
                     <div className="w-full flex justify-end gap-2">
                       <button
                         onClick={() => {
-                          setMolde(molde);
+                          setMolde(moldeItem);
                           setEditarMolde(true);
                         }}
                         className="text-blue-600 cursor-pointer hover:text-blue-800 text-xs md:text-sm font-medium transition-colors duration-150"
@@ -172,7 +199,7 @@ function Moldes() {
                         Editar
                       </button>
                       <button
-                        onClick={() => mutateAsync(molde.id)}
+                        onClick={() => mutateAsync(moldeItem.id)}
                         className="text-red-500 cursor-pointer hover:text-red-700 text-xs md:text-sm font-medium transition-colors duration-150"
                       >
                         Excluir

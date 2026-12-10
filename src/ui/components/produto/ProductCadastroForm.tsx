@@ -58,13 +58,8 @@ function ProductCadastroForm({
   onCancel,
   onSave,
 }: ProductCadastroFormProps) {
-  const [newExternalId, setNewExternalId] = useState("");
-  const [newName, setNewName] = useState("");
-  const [newQty, setNewQty] = useState("1");
   const [selectedId, setSelectedId] = useState("");
   const [selectedQty, setSelectedQty] = useState("1");
-  const [createSuccess, setCreateSuccess] = useState("");
-  const [newExternalIdError, setNewExternalIdError] = useState("");
   const [showCompoundValidation, setShowCompoundValidation] = useState(false);
 
   const {
@@ -111,7 +106,6 @@ function ProductCadastroForm({
     setShowCompoundValidation(false);
     if (value === "simple") {
       setValue("components", []);
-      setCreateSuccess("");
     }
   };
 
@@ -136,35 +130,6 @@ function ProductCadastroForm({
       );
     }
     return component.name || "Componente";
-  };
-
-  const addNewComponent = () => {
-    const externalId = newExternalId.trim();
-    const name = newName.trim();
-    if (!externalId) {
-      setNewExternalIdError("ID externo é obrigatório");
-      return;
-    }
-    setNewExternalIdError("");
-    if (!name) {
-      return;
-    }
-    const quantity = quantityOrOne(newQty);
-    const alreadyAdded = components.some(
-      (component) => displayName(component).trim().toLowerCase() === name.toLowerCase(),
-    );
-    if (alreadyAdded) {
-      return;
-    }
-    setValue(
-      "components",
-      [...components, { name, external_id: externalId, quantity }],
-      { shouldDirty: true },
-    );
-    setNewExternalId("");
-    setNewName("");
-    setNewQty("1");
-    setCreateSuccess(`"${name}" cadastrado e adicionado à composição.`);
   };
 
   const addExistingComponent = () => {
@@ -194,7 +159,6 @@ function ProductCadastroForm({
     );
     setSelectedId("");
     setSelectedQty("1");
-    setCreateSuccess("");
   };
 
   const removeComponent = (index: number) => {
@@ -375,88 +339,6 @@ function ProductCadastroForm({
                   ? "1 componente"
                   : `${components.length} componentes`}
               </span>
-            </div>
-
-            <div className="mb-3.5 rounded-lg border border-[#e6eaf0] bg-[#fafbfc] p-3">
-              <div className="mb-2 text-xs font-bold text-[#475569]">
-                Cadastrar novo componente
-              </div>
-              <div className="grid grid-cols-1 items-end gap-2.5 sm:grid-cols-[140px_minmax(0,1fr)_78px_auto]">
-                <div>
-                  <label
-                    htmlFor={`${idPrefix}-new-id`}
-                    className="mb-1.5 block text-xs font-semibold text-[#212A4F]"
-                  >
-                    ID externo
-                    <span className="text-[#B90D0D]"> *</span>
-                  </label>
-                  <input
-                    id={`${idPrefix}-new-id`}
-                    type="text"
-                    placeholder="ID do ERP"
-                    maxLength={120}
-                    className={inputClass}
-                    value={newExternalId}
-                    onChange={(event) => {
-                      setNewExternalId(event.target.value);
-                      if (event.target.value.trim()) {
-                        setNewExternalIdError("");
-                      }
-                    }}
-                  />
-                  {newExternalIdError && (
-                    <p className="mt-1 text-xs text-[#B90D0D]">{newExternalIdError}</p>
-                  )}
-                </div>
-                <div>
-                  <label
-                    htmlFor={`${idPrefix}-new-component`}
-                    className="mb-1.5 block text-xs font-semibold text-[#212A4F]"
-                  >
-                    Novo componente
-                  </label>
-                  <input
-                    id={`${idPrefix}-new-component`}
-                    type="text"
-                    placeholder="Nome do componente"
-                    className={inputClass}
-                    value={newName}
-                    onChange={(event) => {
-                      setNewName(event.target.value);
-                      setCreateSuccess("");
-                    }}
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor={`${idPrefix}-new-qty`}
-                    className="mb-1.5 block text-xs font-semibold text-[#212A4F]"
-                  >
-                    Qtd.
-                  </label>
-                  <input
-                    id={`${idPrefix}-new-qty`}
-                    type="number"
-                    min="1"
-                    className={inputClass}
-                    value={newQty}
-                    onChange={(event) => setNewQty(event.target.value)}
-                  />
-                </div>
-                <button
-                  type="button"
-                  className={auxiliaryButtonClass}
-                  onClick={addNewComponent}
-                >
-                  Adicionar
-                </button>
-              </div>
-              <p className="mt-1.5 text-xs text-[#6b7280]">
-                Ao cadastrar, o componente já entra diretamente na composição do produto.
-              </p>
-              {createSuccess && (
-                <p className="mt-2 text-xs text-[#15803d]">{createSuccess}</p>
-              )}
             </div>
 
             <div className="mb-3 grid grid-cols-1 items-end gap-2.5 sm:grid-cols-[minmax(0,1fr)_88px_auto]">

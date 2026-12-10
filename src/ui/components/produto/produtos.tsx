@@ -5,6 +5,7 @@ import { IoSearchSharp } from "react-icons/io5";
 import { toast } from "react-toastify";
 import type { IProduto } from "../../../types/Produto";
 import { apiClient } from "../../../utils/apiClient";
+import { matchesSearch } from "../../../utils/textSearch";
 import Loader from "../Loader";
 import Modal from "../modal";
 import FormEditarProduto from "./formEditProduto";
@@ -76,17 +77,16 @@ function Produtos() {
   });
 
   const labels = commercialLabels(products ?? []).filter((item) => {
-    const term = busca.trim().toLowerCase();
-    if (!term) {
+    if (!busca.trim()) {
       return true;
     }
     const componentIds = (item.structure_components ?? []).map(
       (component) => component.external_id ?? "",
     );
     return (
-      item.name.toLowerCase().includes(term) ||
-      (item.external_id ?? "").toLowerCase().includes(term) ||
-      componentIds.some((id) => id.toLowerCase().includes(term))
+      matchesSearch(item.name, busca) ||
+      matchesSearch(item.external_id, busca) ||
+      componentIds.some((id) => matchesSearch(id, busca))
     );
   });
 

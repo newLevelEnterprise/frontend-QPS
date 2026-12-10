@@ -1,9 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
 import { useState } from "react";
+import { useDropzone } from "react-dropzone";
+import { BiUpload } from "react-icons/bi";
+import { BsFiletypeXlsx } from "react-icons/bs";
 import { toast } from "react-toastify";
 import type { IEstoqueImportacao, IEstoqueInsumo, IEstoqueNwSync } from "../../../types/Estoque";
 import { apiClient } from "../../../utils/apiClient";
+import Button from "../Button";
 import Loader from "../Loader";
 import Modal from "../modal";
 
@@ -173,33 +177,60 @@ function Estoque() {
     setResumo(null);
   };
 
+  const { getRootProps, getInputProps } = useDropzone({
+    maxFiles: 1,
+    maxSize: 10 * 1024 * 1024,
+    accept: {
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": [
+        ".xlsx",
+      ],
+      "application/vnd.ms-excel": [".xls"],
+    },
+    multiple: false,
+    onDrop: (acceptedFiles) => {
+      setArquivo(acceptedFiles[0] ?? null);
+      setResumo(null);
+    },
+  });
+
   return (
     <div className="w-full bg-white rounded-md shadow p-4 overflow-auto">
       <Modal.Root isVisible={importar}>
-        <Modal.Container>
+        <Modal.Container className="w-[min(560px,95vw)]">
           <Modal.Header title="Importar Planilha" onClose={closeImport} />
-          <div className="flex flex-col gap-4 my-6 min-w-[320px]">
-            <p className="text-sm text-gray-600">
+          <div className="flex flex-col gap-4 my-4 w-full">
+            <span className="flex gap-2 items-center text-[#255DC8]">
+              <BsFiletypeXlsx />
+              <p className="text-base font-bold text-[#255DC8]">Cadastrar XLSX</p>
+            </span>
+            <p className="text-sm leading-5 text-gray-600">
               Use a planilha exportada. Ela aceita tipo, id_insumo ou codigo,
               quantidade_atual e estoque_minimo. O tipo pode ser materia_prima,
               item_compra ou produto.
             </p>
-            <label className="text-sm text-gray-700 flex flex-col gap-2">
-              Planilha
-              <input
-                type="file"
-                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
-                onChange={(event) => {
-                  setArquivo(event.target.files?.[0] ?? null);
-                  setResumo(null);
-                }}
-              />
-            </label>
-            {arquivo && (
-              <p className="text-sm text-gray-700">Arquivo selecionado: {arquivo.name}</p>
+            <div
+              {...getRootProps({ className: "dropzone" })}
+              className="w-full flex items-center justify-center border-2 border-dashed border-gray-400 min-h-[96px] px-3 py-4 cursor-pointer"
+            >
+              <input {...getInputProps()} />
+              <div className="flex flex-wrap gap-2 justify-center items-center">
+                <p className="hidden sm:block text-sm text-gray-600">
+                  Arraste e solte seu arquivo XLSX para cá ou{" "}
+                </p>
+                <span className="text-sm px-3 py-1 border-2 rounded-full border-[#10A4DA] text-[#10A4DA] font-bold">
+                  Escolha o arquivo <BiUpload className="inline" size={18} />
+                </span>
+              </div>
+            </div>
+            {arquivo ? (
+              <p className="text-sm text-gray-700 break-all">
+                Arquivo selecionado: <span className="font-semibold">{arquivo.name}</span>
+              </p>
+            ) : (
+              <p className="text-sm text-gray-500">Nenhum arquivo selecionado.</p>
             )}
             {resumo && (
-              <div className="text-sm text-gray-700 flex flex-col gap-1">
+              <div className="text-sm text-gray-700 flex flex-col gap-1 rounded-md border border-gray-200 bg-gray-50 p-3">
                 <span>Linhas processadas: {resumo.linhas_processadas}</span>
                 <span>Linhas atualizadas: {resumo.linhas_atualizadas}</span>
                 <span>Linhas com erro: {resumo.linhas_com_erro}</span>
@@ -211,15 +242,15 @@ function Estoque() {
                 ))}
               </div>
             )}
+            <p className="text-xs text-[#929191]">Apenas arquivos XLSX são aceitos</p>
             <div className="flex justify-end">
-              <button
+              <Button
                 type="button"
-                disabled={!arquivo || importarPlanilha.isPending}
+                title="Importar"
+                disable={!arquivo || importarPlanilha.isPending}
+                isLoading={importarPlanilha.isPending}
                 onClick={() => arquivo && importarPlanilha.mutate(arquivo)}
-                className="cursor-pointer text-sm inline-flex items-center px-6 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 text-white font-medium rounded-full"
-              >
-                {importarPlanilha.isPending ? "Importando..." : "Importar"}
-              </button>
+              />
             </div>
           </div>
         </Modal.Container>

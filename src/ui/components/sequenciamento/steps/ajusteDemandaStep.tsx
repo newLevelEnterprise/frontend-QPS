@@ -38,7 +38,8 @@ const inputQuantidade =
 function AjusteDemanda() {
   const { nextStep, resetSteps, ajusteDemanda, setAjusteDemanda } = useSteps();
   const jobIds = useMemo(lerJobIds, []);
-  const [aberto, setAberto] = useState<string | null>(null);
+  const [abertos, setAbertos] = useState<Set<string>>(new Set());
+  const [inicializouExpansao, setInicializouExpansao] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const tabelaRef = useRef<HTMLDivElement>(null);
 
@@ -72,7 +73,29 @@ function AjusteDemanda() {
     );
   }, [error]);
 
-  const pedidos = mesmaSelecao(ajusteDemanda, jobIds) ? ajusteDemanda.pedidos : [];
+  const pedidos = useMemo(
+    () => (mesmaSelecao(ajusteDemanda, jobIds) ? ajusteDemanda.pedidos : []),
+    [ajusteDemanda, jobIds],
+  );
+
+  useEffect(() => {
+    if (inicializouExpansao) return;
+    const compostos = pedidos
+      .filter((pedido) => pedido.kind === "compound")
+      .map((pedido) => pedidoKey(pedido));
+    if (compostos.length === 0) return;
+    setAbertos(new Set(compostos));
+    setInicializouExpansao(true);
+  }, [pedidos, inicializouExpansao]);
+
+  const garantirAberto = (key: string) => {
+    setAbertos((atual) => {
+      if (atual.has(key)) return atual;
+      const next = new Set(atual);
+      next.add(key);
+      return next;
+    });
+  };
 
   const atualizarPedido = (key: string, mudar: (pedido: IPedidoAjuste) => IPedidoAjuste) => {
     setErro(null);
@@ -110,12 +133,12 @@ function AjusteDemanda() {
       return;
     }
     if (falha.tipo !== "quantidade" || !falha.pedido) {
-      if (falha.pedido) flushSync(() => setAberto(falha.pedido ?? null));
+      if (falha.pedido) flushSync(() => garantirAberto(falha.pedido ?? ""));
       setErro(falha.mensagem);
       return;
     }
     if (falha.componente !== undefined) {
-      flushSync(() => setAberto(falha.pedido ?? null));
+      flushSync(() => garantirAberto(falha.pedido ?? ""));
     }
     const campo = tabelaRef.current?.querySelector<HTMLInputElement>(
       `[data-ajuste="${campoKey(falha.pedido, falha.componente)}"]`,
@@ -135,6 +158,7 @@ function AjusteDemanda() {
     localStorage.removeItem("estado_atual_maquina");
     localStorage.removeItem("maquinas_desmarcadas");
     localStorage.removeItem("jobs_ids");
+    localStorage.removeItem("incluir_paradas_programadas");
     resetSteps();
   };
 
@@ -160,7 +184,7 @@ function AjusteDemanda() {
               {pedidos.map((pedido) => {
                 const key = pedidoKey(pedido);
                 const composto = pedido.kind === "compound";
-                const expandido = composto && aberto === key;
+                const expandido = composto && abertos.has(key);
 
                 return (
                   <Fragment key={key}>
@@ -172,7 +196,14 @@ function AjusteDemanda() {
                           <button
                             type="button"
                             aria-expanded={expandido}
-                            onClick={() => setAberto(expandido ? null : key)}
+                            onClick={() =>
+                              setAbertos((atual) => {
+                                const next = new Set(atual);
+                                if (expandido) next.delete(key);
+                                else next.add(key);
+                                return next;
+                              })
+                            }
                             className="cursor-pointer text-sm font-medium text-blue-600 transition-colors duration-150 hover:text-blue-800"
                           >
                             {expandido ? "Ocultar composição" : "Mostrar composição"}

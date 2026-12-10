@@ -1,8 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { CiCirclePlus } from "react-icons/ci";
+import { IoSearchSharp } from "react-icons/io5";
 import { toast } from "react-toastify";
 import { apiClient } from "../../../utils/apiClient";
+import { matchesSearch } from "../../../utils/textSearch";
 import Loader from "../Loader";
 import Modal from "../modal";
 import FormEditarInsumo from "./formEditarMaquina";
@@ -46,6 +48,8 @@ function Insumos() {
     },
   });
 
+  const [busca, setBusca] = useState("");
+
   const { mutateAsync, isPending } = useMutation({
     mutationFn: async (id: number) => {
       await apiClient.delete(`/raw-material/${id}`);
@@ -61,6 +65,16 @@ function Insumos() {
       toast.success("Insumo deletado com sucesso!");
     },
   });
+
+  const insumosFiltrados = useMemo(() => {
+    return (insumos ?? []).filter((item) => {
+      if (!busca.trim()) return true;
+      return (
+        matchesSearch(item.external_id, busca) ||
+        matchesSearch(item.nome, busca)
+      );
+    });
+  }, [insumos, busca]);
 
   return (
     <div className="w-full bg-white rounded-md shadow p-4 overflow-auto">
@@ -100,34 +114,47 @@ function Insumos() {
       <h1 className="text-xl text-[#5B85D5] font-bold">
         Cadastrar Matéria-Prima
       </h1>
+      <div className="relative max-w-md mt-4">
+        <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+          <IoSearchSharp className="h-4 w-4 text-gray-400" />
+        </div>
+        <input
+          disabled={(insumos ?? []).length === 0}
+          value={busca}
+          onChange={(e) => setBusca(e.target.value)}
+          type="text"
+          placeholder="Buscar..."
+          className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+        />
+      </div>
       {isFetching && <Loader message="Carregando insumos" />}
       {!isFetching && (
         <div className="border border-gray-200 rounded-lg overflow-y-auto shadow-sm mt-2 h-fit max-h-[470px] overflow-x-auto">
           <table className="w-full overflow-auto max-h-[470px]">
             <thead>
               <tr className="border-b border-gray-200">
-                <th className="px-6 py-4 text-left text-xs md:text-sm font-medium text-gray-700">
+                <th className="sticky top-0 z-10 bg-white px-6 py-4 text-left text-xs md:text-sm font-medium text-gray-700">
                   Código da Matéria-Prima
                 </th>
-                <th className="px-6 py-4 text-left text-xs md:text-sm font-medium text-gray-700">
+                <th className="sticky top-0 z-10 bg-white px-6 py-4 text-left text-xs md:text-sm font-medium text-gray-700">
                   Material
                 </th>
-                <th className="px-6 py-4 text-xs md:text-sm font-medium text-gray-700 text-center">
+                <th className="sticky top-0 z-10 bg-white px-6 py-4 text-xs md:text-sm font-medium text-gray-700 text-center">
                   Lead Time Médio de Entrega (dias)
                 </th>
-                <th className="px-6 py-4 text-xs md:text-sm font-medium text-gray-700 text-center">
+                <th className="sticky top-0 z-10 bg-white px-6 py-4 text-xs md:text-sm font-medium text-gray-700 text-center">
                   Custo Médio (R$/Kg)
                 </th>
-                <th className="px-6 py-4 text-xs md:text-sm font-medium text-gray-700 text-center">
+                <th className="sticky top-0 z-10 bg-white px-6 py-4 text-xs md:text-sm font-medium text-gray-700 text-center">
                   Estoque Mínimo
                 </th>
-                <th className="px-6 py-4 text-right text-xs md:text-sm font-medium text-gray-700">
+                <th className="sticky top-0 z-10 bg-white px-6 py-4 text-right text-xs md:text-sm font-medium text-gray-700">
                   Ações
                 </th>
               </tr>
             </thead>
             <tbody>
-              {insumos?.map((insumo) => (
+              {insumosFiltrados.map((insumo) => (
                 <tr
                   key={insumo.id}
                   className="border-b border-gray-200 last:border-b-0"

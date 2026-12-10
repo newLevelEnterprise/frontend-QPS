@@ -8,6 +8,7 @@ import type { IMaquinasType } from "../../../../types/Maquina";
 import type { IMoldes } from "../../../../types/Moldes";
 import { apiClient } from "../../../../utils/apiClient";
 import { findMoldByProductName } from "../../../../utils/moldResolution";
+import { naturalCompare } from "../../../../utils/textSearch";
 import Loader from "../../Loader";
 import type { IMaquinaSequenciamento } from "./estadoMaquinas";
 
@@ -229,11 +230,13 @@ function FormNovoEstado({
                   ? "Carregando moldes..."
                   : "Selecione um molde"}
             </option>
-            {moldes?.map((molde) => (
-              <option key={molde.id} value={String(molde.name)}>
-                {molde.name}
-              </option>
-            ))}
+            {[...(moldes ?? [])]
+              .sort((a, b) => naturalCompare(a.name, b.name))
+              .map((molde) => (
+                <option key={molde.id} value={String(molde.name)}>
+                  {molde.name}
+                </option>
+              ))}
           </select>
         </div>
       ) : (

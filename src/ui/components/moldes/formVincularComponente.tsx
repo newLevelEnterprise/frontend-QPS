@@ -4,6 +4,7 @@ import { toast } from "react-toastify";
 import { hideMoldFields } from "../../../config/featureFlags";
 import type { IMoldes } from "../../../types/Moldes";
 import { apiClient } from "../../../utils/apiClient";
+import { naturalCompare } from "../../../utils/textSearch";
 import Button from "../Button";
 import type { IComponenteSemMolde } from "./componentesSemMolde";
 
@@ -223,11 +224,13 @@ function FormVincularComponente({
             <option value="">
               {isFetching ? "Carregando moldes..." : "Selecione um molde"}
             </option>
-            {(moldes ?? []).map((mold) => (
-              <option key={mold.id} value={mold.id}>
-                {mold.name}
-              </option>
-            ))}
+            {[...(moldes ?? [])]
+              .sort((a, b) => naturalCompare(a.name, b.name))
+              .map((mold) => (
+                <option key={mold.id} value={mold.id}>
+                  {mold.name}
+                </option>
+              ))}
           </select>
           <span className="text-xs font-normal text-gray-500">
             Escolha um molde existente para vincular o componente.
@@ -282,7 +285,7 @@ function FormVincularComponente({
             </label>
             {hideMoldFields ? null : (
               <label className="flex flex-col gap-2 text-sm font-semibold text-[#212A4F]">
-                % Risco de cavidade
+                % Risco de cav. fechada
                 <input
                   type="number"
                   min={0}

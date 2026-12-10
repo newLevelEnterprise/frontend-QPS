@@ -18,6 +18,7 @@ import {
   findMoldForProduct,
   uniqueProductsFromMolds,
 } from "../../../utils/moldResolution";
+import { naturalCompare } from "../../../utils/textSearch";
 import Button from "../Button";
 import FormErrorMessage from "../forms/FormErrorMessage";
 
@@ -283,11 +284,25 @@ function FormEditarMaquina({
     }
   };
 
+  const moldesOrdenados = useMemo(
+    () => [...(moldes ?? [])].sort((a, b) => naturalCompare(a.name, b.name)),
+    [moldes],
+  );
+
+  const maquinasOrdenadas = useMemo(
+    () =>
+      [...(maquinasExistentes ?? [])].sort((a, b) =>
+        naturalCompare(a.name, b.name),
+      ),
+    [maquinasExistentes],
+  );
+
   return (
     <form
       onSubmit={handleSubmit(onSubmit)}
-      className="w-full flex flex-col gap-10 my-6"
+      className="flex w-full max-w-full flex-col gap-6 my-4 max-h-[calc(90vh-5rem)]"
     >
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden pr-1 flex flex-col gap-6">
       <div className="w-full flex flex-col gap-3">
         {!hideMoldFields ? (
           <>
@@ -309,7 +324,7 @@ function FormEditarMaquina({
                     ? "Carregando moldes..."
                     : "Selecione um molde"}
                 </option>
-                {moldes?.map((molde) => (
+                {moldesOrdenados.map((molde) => (
                   <option key={molde.id} value={String(molde.id)}>
                     {molde.name}
                   </option>
@@ -397,7 +412,7 @@ function FormEditarMaquina({
                     ? "Carregando máquinas..."
                     : "Selecione uma máquina"}
                 </option>
-                {maquinasExistentes?.map((machine) => (
+                {maquinasOrdenadas.map((machine) => (
                   <option key={machine.id} value={String(machine.id)}>
                     {machine.name}
                   </option>
@@ -448,8 +463,9 @@ function FormEditarMaquina({
           <FormErrorMessage message={errors.maquinas.message} />
         )}
       </div>
+      </div>
 
-      <div className="w-full flex justify-end">
+      <div className="w-full flex shrink-0 justify-end border-t border-gray-100 pt-4">
         <Button
           title="Ok"
           disable={isSubmitting || !isValid}

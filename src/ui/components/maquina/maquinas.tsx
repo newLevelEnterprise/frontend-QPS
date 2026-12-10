@@ -1,12 +1,14 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import axios from "axios";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { CiCirclePlus } from "react-icons/ci";
+import { IoSearchSharp } from "react-icons/io5";
 import { useParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import { hideMoldFields } from "../../../config/featureFlags";
 import type { ICompositionLine, IMaquinas } from "../../../types/Maquina";
 import { apiClient } from "../../../utils/apiClient";
+import { matchesSearch, naturalCompare } from "../../../utils/textSearch";
 import Loader from "../Loader";
 import Modal from "../modal";
 import XlsxUpload from "../XlsxUpload";
@@ -50,6 +52,7 @@ function Maquina() {
   const [setupUploadModal, setSetupUploadModal] = useState<boolean>(false);
   const [isDownloadingSetup, setIsDownloadingSetup] = useState(false);
   const [aba, setAba] = useState<"dados" | "calendario">("dados");
+  const [busca, setBusca] = useState("");
 
   const { data: linhaProd, isFetching } = useQuery({
     queryKey: ["get", "all", "linhaprod", linhaId],
@@ -144,19 +147,25 @@ function Maquina() {
     ).values(),
   );
 
-  const compositionLines = [...(linhaProd?.composition_lines ?? [])].sort(
-    (a, b) =>
-      (a.mold_name ?? "").localeCompare(b.mold_name ?? "", "pt-BR", {
-        sensitivity: "base",
-      }),
-  );
+  const compositionLines = useMemo(() => {
+    const sorted = [...(linhaProd?.composition_lines ?? [])].sort((a, b) =>
+      naturalCompare(a.mold_name ?? "", b.mold_name ?? ""),
+    );
+    return sorted.filter((item) => {
+      if (!busca.trim()) return true;
+      return (
+        matchesSearch(item.mold_name, busca) ||
+        matchesSearch(item.product_name, busca)
+      );
+    });
+  }, [linhaProd?.composition_lines, busca]);
 
   return (
     <div className="w-full bg-white rounded-md shadow p-4 overflow-auto">
       <Modal.Root isVisible={novaMaquina}>
-        <Modal.Container>
+        <Modal.Container className="w-[min(640px,95vw)] max-h-[90vh] overflow-hidden">
           <Modal.Header
-            title="Adicionar Nova Linha"
+            title="Adicionar molde e produto na linha"
             onClose={() => setNovaMaquina(false)}
           />
           <FormNovaMaquina
@@ -174,7 +183,7 @@ function Maquina() {
         </Modal.Container>
       </Modal.Root>
       <Modal.Root isVisible={editarMaquina}>
-        <Modal.Container>
+        <Modal.Container className="w-[min(640px,95vw)] max-h-[90vh] overflow-hidden">
           <Modal.Header
             title="Editar Linha"
             onClose={() => setEditarMaquina(false)}
@@ -194,7 +203,7 @@ function Maquina() {
         </Modal.Container>
       </Modal.Root>
       <Modal.Root isVisible={!!setup} full>
-        <Modal.Container>
+        <Modal.Container className="w-[min(560px,95vw)] max-h-[90vh] overflow-hidden">
           <Modal.Header
             title={setup?.nome || ""}
             onClose={() => setSetup(null)}
@@ -293,24 +302,37 @@ function Maquina() {
           )}
           {aba === "dados" && (
           <>
+          <div className="relative max-w-md mt-4">
+            <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+              <IoSearchSharp className="h-4 w-4 text-gray-400" />
+            </div>
+            <input
+              disabled={(linhaProd?.composition_lines ?? []).length === 0}
+              value={busca}
+              onChange={(e) => setBusca(e.target.value)}
+              type="text"
+              placeholder="Buscar..."
+              className="w-full pl-10 pr-4 py-2 border border-gray-300 rounded-full focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            />
+          </div>
           <div className="border border-gray-200 rounded-lg overflow-y-auto shadow-sm mt-2 h-fit max-h-[470px] overflow-x-auto">
             <table className="w-full overflow-auto max-h-[470px]">
               <thead>
                 <tr className="border-b border-gray-200">
                   {!hideMoldFields && (
-                    <th className="px-6 py-4 text-left text-xs md:text-sm font-medium text-gray-700">
+                    <th className="sticky top-0 z-10 bg-white px-6 py-4 text-left text-xs md:text-sm font-medium text-gray-700">
                       Nome do Molde
                     </th>
                   )}
-                  <th className="px-6 py-4 text-left text-xs md:text-sm font-medium text-gray-700">
+                  <th className="sticky top-0 z-10 bg-white px-6 py-4 text-left text-xs md:text-sm font-medium text-gray-700">
                     Produto
                   </th>
                   {!hideMoldFields && (
                     <>
-                      <th className="px-6 py-4 text-center text-xs md:text-sm font-medium text-gray-700">
+                      <th className="sticky top-0 z-10 bg-white px-6 py-4 text-center text-xs md:text-sm font-medium text-gray-700">
                         Total de Cavidades
                       </th>
-                      <th className="px-6 py-4 text-center text-xs md:text-sm font-medium text-gray-700">
+                      <th className="sticky top-0 z-10 bg-white px-6 py-4 text-center text-xs md:text-sm font-medium text-gray-700">
                         Cavidades Abertas
                       </th>
                     </>
@@ -318,20 +340,20 @@ function Maquina() {
                   {machineColumns.map((machine) => (
                     <th
                       key={machine.id}
-                      className="px-6 py-4 text-center text-xs md:text-sm font-medium text-gray-700"
+                      className="sticky top-0 z-10 bg-white px-6 py-4 text-center text-xs md:text-sm font-medium text-gray-700"
                     >
                       Tempo ciclo {machine.name} (s)
                     </th>
                   ))}
-                  <th className="px-6 py-4 text-center text-xs md:text-sm font-medium text-gray-700">
+                  <th className="sticky top-0 z-10 bg-white px-6 py-4 text-center text-xs md:text-sm font-medium text-gray-700">
                     % Refugo
                   </th>
                   {!hideMoldFields && (
-                    <th className="px-6 py-4 text-center text-xs md:text-sm font-medium text-gray-700">
+                    <th className="sticky top-0 z-10 bg-white px-6 py-4 text-center text-xs md:text-sm font-medium text-gray-700">
                       % Absorver riscos de cav. fechadas
                     </th>
                   )}
-                  <th className="px-6 py-4 text-right text-xs md:text-sm font-medium text-gray-700">
+                  <th className="sticky top-0 z-10 bg-white px-6 py-4 text-right text-xs md:text-sm font-medium text-gray-700">
                     Ações
                   </th>
                 </tr>
@@ -450,7 +472,7 @@ function Maquina() {
               className="cursor-pointer text-sm md:text-base inline-flex items-center px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-full transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
             >
               <CiCirclePlus className="w-4 h-4 md:h-6 md:w-6 mr-2" />
-              Adicionar Info. da Linha
+              Adicionar molde e produto na linha
             </button>
           </div>
           </>

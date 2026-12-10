@@ -13,6 +13,7 @@ import {
 import type { IMoldes } from "../../../types/Moldes";
 import type { IProduto } from "../../../types/Produto";
 import { apiClient } from "../../../utils/apiClient";
+import { naturalCompare } from "../../../utils/textSearch";
 import Button from "../Button";
 import FormErrorMessage from "../forms/FormErrorMessage";
 
@@ -74,12 +75,19 @@ function FormEditarMolde({
     }
   };
 
+  const productOptions = [...(products ?? [])]
+    .sort((a, b) => naturalCompare(a.name, b.name))
+    .map((product) => ({
+      value: product.id,
+      label: product.name,
+    }));
+
   return (
     <form
       onSubmit={handleSubmit(onSubmit)}
-      className="w-full flex flex-col gap-10 my-6"
+      className="flex w-full max-w-full flex-col gap-6 my-4 max-h-[calc(90vh-5rem)]"
     >
-      <div className="flex flex-col gap-4">
+      <div className="min-h-0 flex-1 overflow-y-auto overflow-x-hidden pr-1 flex flex-col gap-4">
         <div className="w-full flex flex-col gap-3">
           <label
             htmlFor="nome"
@@ -105,26 +113,23 @@ function FormEditarMolde({
           )}
         </div>
 
-        <div className="flex gap-6">
-          <div className="w-full flex flex-col gap-3">
+        <div className="flex flex-col gap-6 md:flex-row">
+          <div className="w-full min-w-0 flex flex-col gap-3">
             <label
               htmlFor="totalCavidades"
               className="text-[#212A4F] font-semibold truncate text-ellipsis text-sm"
             >
               Produto
             </label>
-            <div className="flex gap-1 border border-gray-300 rounded-lg p-4">
+            <div className="flex gap-1 border border-gray-300 rounded-lg p-4 min-w-0 overflow-hidden">
               <Controller
                 name="products"
                 control={control}
                 render={({ field }) => (
                   <Select
-                    options={
-                      products?.map((product) => ({
-                        value: product.id,
-                        label: product.name,
-                      })) || []
-                    }
+                    className="w-full min-w-0"
+                    classNamePrefix="molde-products"
+                    options={productOptions}
                     isLoading={isFetching}
                     placeholder="Selecione os produtos"
                     onChange={(value) =>
@@ -139,6 +144,30 @@ function FormEditarMolde({
                       })
                       .filter(Boolean)}
                     isMulti
+                    menuPortalTarget={
+                      typeof document !== "undefined" ? document.body : null
+                    }
+                    menuPosition="fixed"
+                    styles={{
+                      container: (base) => ({ ...base, width: "100%", maxWidth: "100%" }),
+                      control: (base) => ({ ...base, maxWidth: "100%" }),
+                      valueContainer: (base) => ({
+                        ...base,
+                        flexWrap: "wrap",
+                        maxHeight: "140px",
+                        overflowY: "auto",
+                      }),
+                      multiValue: (base) => ({
+                        ...base,
+                        maxWidth: "100%",
+                      }),
+                      multiValueLabel: (base) => ({
+                        ...base,
+                        whiteSpace: "normal",
+                        overflowWrap: "anywhere",
+                      }),
+                      menuPortal: (base) => ({ ...base, zIndex: 60 }),
+                    }}
                   />
                 )}
               />
@@ -179,7 +208,7 @@ function FormEditarMolde({
           )}
         </div>
 
-        <div className="flex gap-6">
+        <div className="flex flex-col gap-6 md:flex-row">
           {!hideMoldFields && (
             <div className="w-full flex flex-col gap-3">
               <label
@@ -245,12 +274,12 @@ function FormEditarMolde({
               htmlFor="riscoDeCavidade"
               className="text-[#212A4F] font-semibold truncate text-ellipsis text-sm"
             >
-              % Risco de Cavidade
+              % Risco de cav. fechada
             </label>
             <div className="flex gap-1 border border-gray-300 rounded-lg p-4">
               <input
                 id="cavityRisk"
-                placeholder="Risco de Cavidade"
+                placeholder="% Risco de cav. fechada"
                 type="number"
                 step={0.01}
                 className="w-full outline-none border-b border-[#A4AABC]"
@@ -268,7 +297,14 @@ function FormEditarMolde({
         )}
       </div>
 
-      <div className="w-full flex justify-end">
+      <div className="w-full flex shrink-0 justify-end gap-2 border-t border-gray-100 pt-4">
+        <button
+          type="button"
+          onClick={() => setEditarMolde(false)}
+          className="cursor-pointer rounded-full border border-gray-300 bg-white px-4 py-2 text-sm font-semibold text-gray-700"
+        >
+          Cancelar
+        </button>
         <Button
           title="Ok"
           disable={isSubmitting || !isValid}

@@ -279,8 +279,8 @@ function HistoryPage() {
               <tr className="border-b border-[#dfe4ec] bg-[#fbfcfd] text-left text-xs font-bold text-[#111827]">
                 <th className="whitespace-nowrap px-4 py-3">ID</th>
                 <th className="whitespace-nowrap px-4 py-3">Processado em</th>
-                <th className="whitespace-nowrap px-4 py-3">Início da execução</th>
-                <th className="whitespace-nowrap px-4 py-3">Última entrega</th>
+                <th className="whitespace-nowrap px-4 py-3">Data de início do sequenciamento</th>
+                <th className="whitespace-nowrap px-4 py-3">Data do último pedido entregue</th>
                 <th className="whitespace-nowrap px-4 py-3">Vigência</th>
                 <th className="whitespace-nowrap px-4 py-3">Processamento</th>
                 <th className="whitespace-nowrap px-4 py-3 text-right">Ação</th>
