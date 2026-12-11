@@ -1,9 +1,9 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { CiCirclePlus } from "react-icons/ci";
 import { IoSearchSharp } from "react-icons/io5";
 import { toast } from "react-toastify";
-import type { ICliente } from "../../../types/Cliente";
+import type { ICliente, IClienteNwSync } from "../../../types/Cliente";
 import { apiClient } from "../../../utils/apiClient";
 import Loader from "../Loader";
 import Modal from "../modal";
@@ -20,6 +20,24 @@ function Clientes() {
     id: 0,
     name: "",
     priority: 0,
+  });
+
+  const atualizarNw = useMutation({
+    mutationFn: async () => {
+      const { data } = await apiClient.post<IClienteNwSync>("/clients/sync-nw");
+      return data;
+    },
+    onSuccess: (data) => {
+      toast.info(data.message);
+      if (data.configured && (data.created > 0 || data.updated > 0)) {
+        queryClient.invalidateQueries({
+          queryKey: ["get", "all", "clients"],
+        });
+      }
+    },
+    onError: () => {
+      toast.error("Não foi possível consultar a integração NW.");
+    },
   });
 
   const deletarClienteFn = async (clientId: number) => {
@@ -185,8 +203,17 @@ function Clientes() {
         )}
       </div>
 
-      <div className="flex justify-center mt-4 ">
+      <div className="flex flex-wrap justify-center gap-2 mt-4">
         <button
+          type="button"
+          disabled={atualizarNw.isPending}
+          onClick={() => atualizarNw.mutate()}
+          className="cursor-pointer text-sm md:text-base inline-flex items-center px-6 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-300 text-white font-medium rounded-full transition-colors duration-150 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
+        >
+          {atualizarNw.isPending ? "Atualizando..." : "Atualizar pela NW"}
+        </button>
+        <button
+          type="button"
           onClick={() => {
             setNovoCliente(true);
             setCliente({

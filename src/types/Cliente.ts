@@ -4,3 +4,10 @@ export interface ICliente {
   name: string;
   priority: number;
 }
+
+export interface IClienteNwSync {
+  configured: boolean;
+  message: string;
+  created: number;
+  updated: number;
+}
