@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
 import { apiClient } from "../../utils/apiClient";
 
-type Vigencia = "em_vigor" | "encerrado" | "programado" | "sem_dados";
-type VigenciaFilter = "all" | "em_vigor" | "encerrado" | "programado";
+type OperationalStatus = "simulation" | "active" | "closed";
+type StatusFilter = "all" | OperationalStatus;
 
 interface HistoryResult {
   billing_date?: string | null;
@@ -13,27 +14,33 @@ interface HistoryItem {
   id: number;
   sequencing_start?: string | null;
   created_at?: string | null;
+  operational_status?: OperationalStatus | null;
   results?: HistoryResult[] | null;
 }
 
 interface HistoryRow extends HistoryItem {
   lastDelivery: string | null;
-  vigencia: Vigencia;
+  operational_status: OperationalStatus;
 }
 
-const VIGENCIA_LABEL: Record<Vigencia, string> = {
-  em_vigor: "Em vigor",
-  encerrado: "Encerrado",
-  programado: "Programado",
-  sem_dados: "Sem dados",
+const STATUS_LABEL: Record<OperationalStatus, string> = {
+  simulation: "Simulação",
+  active: "Em Vigor",
+  closed: "Encerrado",
 };
 
-const VIGENCIA_CLASS: Record<Vigencia, string> = {
-  em_vigor: "bg-[#ecfdf3] text-[#15803d]",
-  encerrado: "bg-[#f2f4f7] text-[#667085]",
-  programado: "bg-[#fffaeb] text-[#b54708]",
-  sem_dados: "bg-[#f2f4f7] text-[#667085]",
+const STATUS_CLASS: Record<OperationalStatus, string> = {
+  simulation: "bg-[#eff6ff] text-[#1d4ed8] border-[#bfdbfe]",
+  active: "bg-[#ecfdf3] text-[#15803d] border-[#abefc6]",
+  closed: "bg-[#f2f4f7] text-[#667085] border-[#d0d5dd]",
 };
+
+function normalizeStatus(value: string | null | undefined): OperationalStatus {
+  if (value === "active" || value === "closed" || value === "simulation") {
+    return value;
+  }
+  return "simulation";
+}
 
 function parseWallClock(value: string): Date | null {
   const parsed = new Date(value);
@@ -73,12 +80,6 @@ function formatBillingDay(day: string): string {
   return `${date}/${month}/${year}`;
 }
 
-function endOfBillingDay(day: string): Date | null {
-  const [year, month, date] = day.split("-").map(Number);
-  if (!year || !month || !date) return null;
-  return new Date(year, month - 1, date, 23, 59, 59, 999);
-}
-
 function maxBillingDay(results: HistoryResult[] | null | undefined): string | null {
   let maxDay: string | null = null;
   for (const result of results ?? []) {
@@ -86,20 +87,6 @@ function maxBillingDay(results: HistoryResult[] | null | undefined): string | nu
     if (day && (!maxDay || day > maxDay)) maxDay = day;
   }
   return maxDay;
-}
-
-function resolveVigencia(
-  sequencingStart: string | null | undefined,
-  lastDelivery: string | null,
-  now: Date,
-): Vigencia {
-  if (!sequencingStart || !lastDelivery) return "sem_dados";
-  const start = parseWallClock(sequencingStart);
-  const end = endOfBillingDay(lastDelivery);
-  if (!start || !end) return "sem_dados";
-  if (now < start) return "programado";
-  if (now <= end) return "em_vigor";
-  return "encerrado";
 }
 
 function DateCell({
@@ -123,12 +110,44 @@ function DateCell({
   );
 }
 
+function StatusSelect({
+  value,
+  disabled,
+  onChange,
+}: {
+  value: OperationalStatus;
+  disabled: boolean;
+  onChange: (next: OperationalStatus) => void;
+}) {
+  return (
+    <div className="relative inline-flex items-center">
+      <select
+        value={value}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value as OperationalStatus)}
+        className={`appearance-none rounded-full border py-1 pl-2 pr-7 text-xs font-bold outline-none focus:border-[#1764ff] disabled:cursor-wait disabled:opacity-70 ${STATUS_CLASS[value]}`}
+        aria-label="Status do sequenciamento"
+      >
+        <option value="simulation">{STATUS_LABEL.simulation}</option>
+        <option value="active">{STATUS_LABEL.active}</option>
+        <option value="closed">{STATUS_LABEL.closed}</option>
+      </select>
+      {disabled ? (
+        <span className="pointer-events-none absolute right-2 h-3 w-3 animate-spin rounded-full border-b-2 border-current" />
+      ) : (
+        <span className="pointer-events-none absolute right-2 text-[10px] opacity-70">▾</span>
+      )}
+    </div>
+  );
+}
+
 function HistoryPage() {
   const navigate = useNavigate();
   const [historyData, setHistoryData] = useState<HistoryItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState("");
-  const [vigenciaFilter, setVigenciaFilter] = useState<VigenciaFilter>("all");
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
+  const [updatingIds, setUpdatingIds] = useState<Set<number>>(new Set());
 
   useEffect(() => {
     async function getHistory() {
@@ -147,17 +166,17 @@ function HistoryPage() {
   }, []);
 
   const rows = useMemo<HistoryRow[]>(() => {
-    const now = new Date();
     return historyData
-      .map((item) => {
-        const lastDelivery = maxBillingDay(item.results);
-        return {
-          ...item,
-          lastDelivery,
-          vigencia: resolveVigencia(item.sequencing_start, lastDelivery, now),
-        };
-      })
+      .map((item) => ({
+        ...item,
+        lastDelivery: maxBillingDay(item.results),
+        operational_status: normalizeStatus(item.operational_status),
+      }))
       .sort((left, right) => {
+        const leftActive = left.operational_status === "active" ? 0 : 1;
+        const rightActive = right.operational_status === "active" ? 0 : 1;
+        if (leftActive !== rightActive) return leftActive - rightActive;
+
         const leftCreated = left.created_at ? parseCreatedAt(left.created_at)?.getTime() ?? 0 : 0;
         const rightCreated = right.created_at
           ? parseCreatedAt(right.created_at)?.getTime() ?? 0
@@ -167,12 +186,12 @@ function HistoryPage() {
       });
   }, [historyData]);
 
-  const emVigorCount = rows.filter((row) => row.vigencia === "em_vigor").length;
+  const emVigorCount = rows.filter((row) => row.operational_status === "active").length;
 
   const visibleRows = useMemo(() => {
     const query = search.trim().toLowerCase();
     return rows.filter((row) => {
-      if (vigenciaFilter !== "all" && row.vigencia !== vigenciaFilter) return false;
+      if (statusFilter !== "all" && row.operational_status !== statusFilter) return false;
       if (!query) return true;
 
       const processed = formatDateTime(
@@ -193,6 +212,7 @@ function HistoryPage() {
         row.created_at,
         row.sequencing_start,
         row.lastDelivery,
+        STATUS_LABEL[row.operational_status],
       ]
         .filter(Boolean)
         .join(" ")
@@ -200,13 +220,59 @@ function HistoryPage() {
 
       return haystack.includes(query);
     });
-  }, [rows, search, vigenciaFilter]);
+  }, [rows, search, statusFilter]);
 
   const openResult = (id: number) => {
     navigate({
       pathname: "/resultados",
       search: `?id=${id}`,
     });
+  };
+
+  const updateStatus = async (row: HistoryRow, nextStatus: OperationalStatus) => {
+    if (nextStatus === row.operational_status || updatingIds.has(row.id)) return;
+
+    const previousStatus = row.operational_status;
+
+    setHistoryData((current) =>
+      current.map((item) =>
+        item.id === row.id ? { ...item, operational_status: nextStatus } : item,
+      ),
+    );
+    setUpdatingIds((current) => new Set(current).add(row.id));
+
+    try {
+      const { data } = await apiClient.patch<{
+        id: number;
+        operational_status: OperationalStatus;
+      }>(`/production-schedule/${row.id}/status`, { status: nextStatus });
+
+      const confirmed = normalizeStatus(data.operational_status);
+      setHistoryData((current) =>
+        current.map((item) =>
+          item.id === row.id ? { ...item, operational_status: confirmed } : item,
+        ),
+      );
+      toast.success("Status atualizado com sucesso.", {
+        toastId: `status-ok-${row.id}`,
+      });
+    } catch (error) {
+      console.log(error);
+      setHistoryData((current) =>
+        current.map((item) =>
+          item.id === row.id ? { ...item, operational_status: previousStatus } : item,
+        ),
+      );
+      toast.error("Não foi possível atualizar o status. Tente novamente.", {
+        toastId: `status-error-${row.id}`,
+      });
+    } finally {
+      setUpdatingIds((current) => {
+        const next = new Set(current);
+        next.delete(row.id);
+        return next;
+      });
+    }
   };
 
   if (isLoading) {
@@ -256,15 +322,15 @@ function HistoryPage() {
           className="h-9 w-full rounded-full border border-[#cfd6e1] bg-white px-4 text-sm outline-none focus:border-[#1764ff] sm:max-w-sm"
         />
         <select
-          value={vigenciaFilter}
-          onChange={(event) => setVigenciaFilter(event.target.value as VigenciaFilter)}
+          value={statusFilter}
+          onChange={(event) => setStatusFilter(event.target.value as StatusFilter)}
           className="h-9 rounded-lg border border-[#cfd6e1] bg-white px-3 text-sm outline-none focus:border-[#1764ff]"
-          aria-label="Filtrar por vigência"
+          aria-label="Filtrar por status"
         >
           <option value="all">Todos</option>
-          <option value="em_vigor">Em vigor</option>
-          <option value="encerrado">Encerrados</option>
-          <option value="programado">Programados</option>
+          <option value="simulation">Simulação</option>
+          <option value="active">Em Vigor</option>
+          <option value="closed">Encerrado</option>
         </select>
       </div>
 
@@ -281,7 +347,7 @@ function HistoryPage() {
                 <th className="whitespace-nowrap px-4 py-3">Processado em</th>
                 <th className="whitespace-nowrap px-4 py-3">Data de início do sequenciamento</th>
                 <th className="whitespace-nowrap px-4 py-3">Data do último pedido entregue</th>
-                <th className="whitespace-nowrap px-4 py-3">Vigência</th>
+                <th className="whitespace-nowrap px-4 py-3">Status</th>
                 <th className="whitespace-nowrap px-4 py-3">Processamento</th>
                 <th className="whitespace-nowrap px-4 py-3 text-right">Ação</th>
               </tr>
@@ -301,12 +367,13 @@ function HistoryPage() {
                   const start = formatDateTime(
                     row.sequencing_start ? parseWallClock(row.sequencing_start) : null,
                   );
+                  const isUpdating = updatingIds.has(row.id);
 
                   return (
                     <tr
                       key={row.id}
                       className={`border-b border-[#dfe4ec] last:border-b-0 ${
-                        row.vigencia === "em_vigor" ? "bg-[#fbfffc]" : "bg-white"
+                        row.operational_status === "active" ? "bg-[#fbfffc]" : "bg-white"
                       }`}
                     >
                       <td className="px-4 py-3.5 font-bold text-[#344054]">#{row.id}</td>
@@ -322,12 +389,13 @@ function HistoryPage() {
                         />
                       </td>
                       <td className="px-4 py-3.5">
-                        <span
-                          className={`inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-bold whitespace-nowrap ${VIGENCIA_CLASS[row.vigencia]}`}
-                        >
-                          <span className="h-1.5 w-1.5 rounded-full bg-current" />
-                          {VIGENCIA_LABEL[row.vigencia]}
-                        </span>
+                        <StatusSelect
+                          value={row.operational_status}
+                          disabled={isUpdating}
+                          onChange={(next) => {
+                            void updateStatus(row, next);
+                          }}
+                        />
                       </td>
                       <td className="px-4 py-3.5">
                         <span className="inline-flex rounded-full bg-[#f2f4f7] px-2 py-1 text-[11px] font-medium text-[#475467]">
@@ -351,13 +419,6 @@ function HistoryPage() {
           </table>
         )}
       </div>
-
-      <p className="rounded-lg border border-[#dfe4ec] bg-white px-3 py-2.5 text-xs leading-relaxed text-[#475467]">
-        <strong>Vigência:</strong> Em vigor enquanto o horário atual estiver entre o início da
-        execução e o fim do dia da última data prevista de faturamento. Depois disso, Encerrado.
-        Se o início ainda não chegou, Programado. Processamento indica apenas que a execução foi
-        concluída.
-      </p>
     </div>
   );
 }
